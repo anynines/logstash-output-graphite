@@ -107,11 +107,21 @@ class LogStash::Outputs::Graphite < LogStash::Outputs::Base
     # TODO(sissel): Test error cases. Catch exceptions. Find fortune and glory. Retire to yak farm.
     begin
       @socket = TCPSocket.new(@host, @port)
-    rescue Errno::ECONNREFUSED, SocketError => e
-      @logger.warn("Connection refused to graphite server, sleeping...", :host => @host, :port => @port)
+    rescue StandardError => e
+      # Any error escaping the worker thread stops Logstash (Thread.abort_on_exception).
+      @logger.warn("Connection to graphite server failed, sleeping...", :host => @host, :port => @port, :exception => e.class, :message => e.message)
       sleep(@reconnect_interval)
       retry
     end
+  end
+
+  def reconnect
+    begin
+      @socket.close if @socket
+    rescue StandardError
+      nil
+    end
+    connect
   end
 
   def construct_metric_name(event, metric)
@@ -168,12 +178,12 @@ class LogStash::Outputs::Graphite < LogStash::Outputs::Base
       rescue Errno::EPIPE, Errno::ECONNRESET, IOError => e
         @logger.warn("Connection to graphite server died", :exception => e.class, :message => e.message, :host => @host, :port => @port)
         sleep(@reconnect_interval)
-        connect
+        reconnect
         retry if @resend_on_failure
       rescue => e
         @logger.warn("Failed to send data", :exception => e.class, :message => e.message, :host => @host, :port => @port)
         sleep(@reconnect_interval)
-        connect
+        reconnect
         retry if @resend_on_failure
       end
     end
