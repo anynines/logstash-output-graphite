@@ -1,3 +1,9 @@
+## 3.1.7
+  - Reconnect on any connection error, not only `ECONNREFUSED`: an error such as `EHOSTUNREACH` killed the worker
+    thread and stopped the whole Logstash process.
+  - Close the old socket before reconnecting (file descriptor leak).
+  - Gemspec: ship the `version` file, so the gem installs on case-sensitive file systems.
+
 ## 3.1.6
   - Fixed exception handling during socket writing to prevent logstash termination [#33](https://github.com/logstash-plugins/logstash-output-graphite/pull/33)
 
